@@ -151,7 +151,7 @@ try:
                 coda.get(timeout=10)
         except queue.Empty:
             print("ERRORE: CARLA non manda i dati dei sensori (aspettato 10 s).")
-            print("Prova prima: python 05_test_sensori.py  (vedi LEGGIMI, sezione 'Si blocca')")
+            print("Prova prima: python 04_test_sensori.py  (vedi LEGGIMI, sezione 'Si blocca')")
             raise SystemExit(1)
     print("Le immagini arrivano, comincio a registrare.")
 

@@ -9,7 +9,7 @@ Tutti si lanciano **da questa cartella** (`dedalus_perception/tools/camera`).
 | `01_registra.py` | **Registra** una sessione: l'auto guida e salva foto, profondità, segmentazione, LiDAR | Sì |
 | `02_riconosci.py` | **Analizza dopo**: YOLO sulle foto già salvate + posizione degli ostacoli | **No** (va anche su Kaggle) |
 | `03_demo_live.py` | **Diretta**: YOLO mentre l'auto guida, solo per fare un video | Sì |
-| `05_test_sensori.py` | **Diagnosi**: controlla se CARLA manda le immagini | Sì |
+| `04_test_sensori.py` | **Diagnosi**: controlla se CARLA manda le immagini | Sì |
 | `camera.py` | Modello matematico della camera: pixel ↔ metri in `base_link` | — |
 | `camera_info.json` | Esempio; quello vero lo scrive `01_registra.py` in ogni sessione | — |
 
@@ -91,6 +91,6 @@ Con CARLA aperto: `python 03_demo_live.py`. Mostra una finestra (ESC per fermare
 - **Fermo su "Carico la mappa"** → CARLA non è avviato, oppure `HOST` in `comune.py` è sbagliato.
 - **`ModuleNotFoundError: comune`** → non sei nella cartella `tools/camera`: fai prima `cd` lì.
 - **Si blocca dopo "Auto nel traffico"** (cartelle create ma vuote) →
-  1. lancia `python 05_test_sensori.py`;
+  1. lancia `python 04_test_sensori.py`;
   2. se le immagini arrivano, il problema è il peso: in `01_registra.py` spegni LiDAR e segmentazione;
   3. se la porta 2001 non è raggiungibile, CARLA non riesce a mandare le immagini allo script.

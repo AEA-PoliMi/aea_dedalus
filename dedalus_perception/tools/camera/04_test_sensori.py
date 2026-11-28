@@ -1,10 +1,10 @@
 # =============================================================================
-# 05_test_sensori.py  -  Controlla che i dati delle camere arrivino da CARLA
+# 04_test_sensori.py  -  Controlla che i dati delle camere arrivino da CARLA
 # =============================================================================
 # Usalo quando 01_registra.py si blocca dopo "Auto nel traffico".
 # Non carica mappe e non crea traffico: una sola camera piccola, 3 prove.
 # Usa lo stesso HOST di comune.py.
-# Avvio (dalla cartella tools/camera):   python 05_test_sensori.py
+# Avvio (dalla cartella tools/camera):   python 04_test_sensori.py
 # =============================================================================
 
 import queue
