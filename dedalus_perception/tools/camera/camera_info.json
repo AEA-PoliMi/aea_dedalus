@@ -15,7 +15,7 @@
     "channels": 32,
     "range_m": 200,
     "upper_fov_deg": 10,
-    "lower_fov_deg": -25,
+    "lower_fov_deg": -30,
     "rotation_frequency_hz": 20,
     "points_per_second": 768000
   },

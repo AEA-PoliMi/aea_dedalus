@@ -1,25 +1,23 @@
 # =============================================================================
-# test_sensori.py  -  Controlla che i dati delle camere arrivino da CARLA
+# 05_test_sensori.py  -  Controlla che i dati delle camere arrivino da CARLA
 # =============================================================================
 # Usalo quando 01_registra.py si blocca dopo "Auto nel traffico".
 # Non carica mappe e non crea traffico: una sola camera piccola, 3 prove.
-# Avvio:  python3 test_sensori.py
+# Usa lo stesso HOST di comune.py.
+# Avvio (dalla cartella tools/camera):   python 05_test_sensori.py
 # =============================================================================
 
 import queue
 import socket
 
-import carla
-
-HOST = "host.docker.internal"    # lo STESSO HOST che hai messo in 01_registra.py
-
+import comune as C
 
 # --- PROVA 1: le due "porte" di CARLA sono raggiungibili? -------------------
 # CARLA usa DUE porte: 2000 per i comandi, 2001 per mandare le immagini.
-print("PROVA 1: porte di CARLA")
-for porta in [2000, 2001]:
+print("PROVA 1: porte di CARLA su", C.HOST)
+for porta in [C.PORTA_CARLA, C.PORTA_CARLA + 1]:
     try:
-        s = socket.create_connection((HOST, porta), timeout=5)
+        s = socket.create_connection((C.HOST, porta), timeout=5)
         s.close()
         print("  porta", porta, ": OK")
     except OSError as errore:
@@ -27,7 +25,7 @@ for porta in [2000, 2001]:
 
 # --- PROVA 2: ci colleghiamo? -----------------------------------------------
 print("PROVA 2: collegamento")
-client = carla.Client(HOST, 2000)
+client = C.carla.Client(C.HOST, C.PORTA_CARLA)
 client.set_timeout(30)
 world = client.get_world()       # la mappa gia' aperta, non ne carichiamo un'altra
 print("  OK, mappa aperta:", world.get_map().name)
@@ -36,7 +34,7 @@ print("  OK, mappa aperta:", world.get_map().name)
 print("PROVA 3: una camera 320x180")
 impostazioni = world.get_settings()
 impostazioni.synchronous_mode = True
-impostazioni.fixed_delta_seconds = 0.05
+impostazioni.fixed_delta_seconds = C.PASSO_S
 world.apply_settings(impostazioni)
 
 bp = world.get_blueprint_library().find("sensor.camera.rgb")
