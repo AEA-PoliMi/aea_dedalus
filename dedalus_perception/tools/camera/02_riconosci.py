@@ -1,21 +1,22 @@
 # =============================================================================
-# 02_riconosci.py  -  Trova veicoli e pedoni nelle immagini e calcola la distanza
+# 02_riconosci.py  -  Trova veicoli e pedoni nelle immagini e calcola dove sono
 # =============================================================================
 # Non serve CARLA: lavora sulle immagini gia' registrate con 01_registra.py.
-# Funziona anche su Kaggle.
+# Funziona anche su Kaggle (copia anche camera.py nella stessa cartella).
 #
 # Cosa fa, per ogni immagine:
 #   1. YOLO (gia' addestrato) trova i riquadri di auto e persone
 #   2. dalla immagine di PROFONDITA' leggiamo quanto e' lontano ogni riquadro
-#   3. con il modello della camera calcoliamo anche se e' a destra o a sinistra
+#   3. con il modello della camera (camera.py + camera_info.json della sessione)
+#      calcoliamo dove si trova l'ostacolo in base_link:
+#      quanti metri davanti all'asse posteriore e quanti a sinistra (+) o destra (-)
 #   4. disegniamo tutto sull'immagine e salviamo
 #   5. misuriamo quanti millisecondi ci mette
 #
-# Come si usa:   python 02_riconosci.py
+# Come si usa:   python 02_riconosci.py   (dalla cartella tools/camera)
 # Prima, una volta sola:   pip install ultralytics
 # =============================================================================
 
-import math
 import os
 import time
 
@@ -23,16 +24,28 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+from camera import CameraModel
+
 # ----------------------------------------------------------------------------
 # IMPOSTAZIONI
 # ----------------------------------------------------------------------------
-CARTELLA = "dati/test_s07"       # la sessione da analizzare
-CARTELLA_RISULTATI = "risultati_test_s07"   # dove salvare immagini, video e CSV
-                                 # (su Kaggle i dati sono in sola lettura: i risultati vanno in /kaggle/working/...)
+CARTELLA = "dati/train_s01"                 # la sessione da analizzare
+CARTELLA_RISULTATI = "risultati_train_s01"  # dove salvare immagini, video e CSV
+# (su Kaggle i dati sono in sola lettura: i risultati vanno in /kaggle/working/...)
 MODELLO = "yolo26n.pt"           # n = nano (il piu' veloce). Prova anche yolo26s.pt
 CONFIDENZA_MINIMA = 0.3          # sotto questo valore ignoriamo il riquadro
-FOV = 90.0                       # deve essere lo stesso di 01_registra.py
 LARGHEZZA_CORSIA = 3.5           # metri: per dire se un ostacolo e' "davanti a noi"
+
+# Il modello della camera con i numeri VERI della sessione
+# (FOV, posizione e inclinazione della camera, asse posteriore misurato).
+# Se camera_info.json non c'e', usa i valori di default di camera.py.
+info_path = os.path.join(CARTELLA, "camera_info.json")
+if os.path.exists(info_path):
+    cam = CameraModel.from_json(info_path)
+    print("Camera letta da", info_path)
+else:
+    cam = CameraModel()
+    print("ATTENZIONE: camera_info.json non trovato, uso i valori di default di camera.py")
 
 # Le classi di YOLO (dataset COCO) che ci interessano, e come le chiamiamo noi
 CLASSI_UTILI = {"person": "pedone", "bicycle": "veicolo", "car": "veicolo",
@@ -44,10 +57,11 @@ COLORI = {"veicolo": (0, 165, 255), "pedone": (255, 0, 255)}   # arancione, mage
 # FUNZIONI
 # ----------------------------------------------------------------------------
 def distanza_del_riquadro(profondita, x1, y1, x2, y2):
-    """Distanza (metri) di un oggetto: mediana della profondita' nel CENTRO del riquadro.
+    """Profondita' (metri) di un oggetto: mediana della profondita' nel CENTRO del riquadro.
 
     Usiamo solo il centro perche' ai bordi del riquadro c'e' spesso lo sfondo.
     La mediana (non la media) ignora i pochi pixel strani.
+    E' la distanza lungo l'asse della camera (quello che salva 01_registra.py).
     """
     larghezza, altezza = x2 - x1, y2 - y1
     cx1 = int(x1 + 0.3 * larghezza)
@@ -60,15 +74,17 @@ def distanza_del_riquadro(profondita, x1, y1, x2, y2):
     return float(np.median(pezzo))
 
 
-def spostamento_laterale(x_pixel, distanza, larghezza_immagine):
-    """Modello 'pinhole' della camera: da pixel + distanza a metri verso destra (+) o sinistra (-).
+def posizione_ostacolo(u, v, distanza):
+    """Dal pixel del centro del riquadro (u, v) e dalla sua profondita' (metri)
+    alla posizione dell'ostacolo in base_link (asse posteriore, convenzione ROS).
 
-    f = lunghezza focale in pixel, cx = centro dell'immagine.
-    X = (u - cx) * Z / f
+    Restituisce (avanti, laterale) in metri:
+      avanti   = quanti metri davanti all'asse posteriore
+      laterale = + a SINISTRA, - a DESTRA
+    Tiene conto di FOV, posizione e inclinazione della camera (da camera_info.json).
     """
-    f = larghezza_immagine / (2 * math.tan(math.radians(FOV) / 2))
-    cx = larghezza_immagine / 2
-    return (x_pixel - cx) * distanza / f
+    x, y, _ = cam.pixel_depth_to_vehicle(u, v, distanza)
+    return float(x), float(y)
 
 
 # ----------------------------------------------------------------------------
@@ -82,7 +98,8 @@ nomi = sorted(f[:-4] for f in os.listdir(os.path.join(CARTELLA, "rgb")) if f.end
 print("Immagini da analizzare:", len(nomi))
 
 tempi = []                                           # millisecondi per immagine
-righe = ["foto,classe,confidenza,distanza_m,laterale_m,davanti_a_noi"]
+# avanti_m = metri davanti all'asse posteriore; laterale_m = + sinistra / - destra (base_link, ROS)
+righe = ["foto,classe,confidenza,profondita_m,avanti_m,laterale_m,davanti_a_noi"]
 video = None
 
 for nome in nomi:
@@ -107,17 +124,16 @@ for nome in nomi:
         distanza = distanza_del_riquadro(profondita, x1, y1, x2, y2)
         if distanza is None:
             testo = f"{nome_yolo} {confidenza:.2f}"
-            laterale, davanti = None, False
+            righe.append(f"{nome},{classe},{confidenza:.2f},,,,")
         else:
-            laterale = spostamento_laterale((x1 + x2) / 2, distanza, img.shape[1])
+            u, v = (x1 + x2) / 2, (y1 + y2) / 2          # centro del riquadro
+            avanti, laterale = posizione_ostacolo(u, v, distanza)
             davanti = abs(laterale) < LARGHEZZA_CORSIA / 2
-            testo = f"{nome_yolo} {confidenza:.2f} | {distanza:.1f} m"
+            testo = f"{nome_yolo} {confidenza:.2f} | {avanti:.1f} m"
             if davanti:
                 testo += " | DAVANTI"
-        if distanza is None:
-            righe.append(f"{nome},{classe},{confidenza:.2f},,,")
-        else:
-            righe.append(f"{nome},{classe},{confidenza:.2f},{distanza:.2f},{laterale:.2f},{davanti}")
+            righe.append(f"{nome},{classe},{confidenza:.2f},{distanza:.2f},"
+                         f"{avanti:.2f},{laterale:.2f},{davanti}")
 
         # 4) disegno
         colore = COLORI[classe]
@@ -132,12 +148,14 @@ for nome in nomi:
                                 cv2.VideoWriter_fourcc(*"mp4v"), 4, (img.shape[1], img.shape[0]))
     video.write(img)
 
-video.release()
+if video is not None:
+    video.release()
 with open(os.path.join(cartella_out, "rilevamenti.csv"), "w") as f:
     f.write("\n".join(righe))
 
 # 5) velocita' (la prima immagine e' lenta perche' il modello si sta "scaldando": la saltiamo)
-tempi_utili = tempi[1:] if len(tempi) > 1 else tempi
-media = sum(tempi_utili) / len(tempi_utili)
-print(f"Tempo medio: {media:.1f} ms per immagine  ->  {1000 / media:.1f} immagini al secondo")
+if tempi:
+    tempi_utili = tempi[1:] if len(tempi) > 1 else tempi
+    media = sum(tempi_utili) / len(tempi_utili)
+    print(f"Tempo medio: {media:.1f} ms per immagine  ->  {1000 / media:.1f} immagini al secondo")
 print("Risultati in", cartella_out)

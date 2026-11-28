@@ -21,12 +21,12 @@ from ultralytics import YOLO
 # ----------------------------------------------------------------------------
 # IMPOSTAZIONI
 # ----------------------------------------------------------------------------
-MAPPA = "Town02"                # PC deboli (2-4 GB di VRAM): Town02. PC potenti: "Town10HD_Opt"
+MAPPA = "Town10HD_Opt"                # PC deboli (2-4 GB di VRAM): Town02. PC potenti: "Town10HD_Opt"
 METEO = "ClearNoon"
 PUNTO_PARTENZA = 60
 SECONDI = 60                     # durata della demo
 NUMERO_AUTO_TRAFFICO = 20
-CARICA_MAPPA = True             # False se CARLA e' CONDIVISO (container del team): usa il mondo gia' aperto,
+CARICA_MAPPA = False             # False se CARLA e' CONDIVISO (container del team): usa il mondo gia' aperto,
                                 # perche' caricare una mappa resetta il mondo per TUTTI quelli collegati
 HOST = "localhost"
 LARGHEZZA, ALTEZZA, FOV = 960, 540, 90.0
@@ -38,16 +38,20 @@ COLORI = {"veicolo": (0, 165, 255), "pedone": (255, 0, 255)}
 
 
 # --- le stesse funzioni degli altri due file ---------------------------------
+# In crea_camera:
 def crea_camera(world, blueprints, tipo, auto):
     bp = blueprints.find(tipo)
     bp.set_attribute("image_size_x", str(LARGHEZZA))
     bp.set_attribute("image_size_y", str(ALTEZZA))
     bp.set_attribute("fov", str(FOV))
+    if "rgb" in tipo and bp.has_attribute("motion_blur_intensity"):
+        bp.set_attribute("motion_blur_intensity", "0.0")
     posizione = carla.Transform(carla.Location(x=1.5, z=1.5), carla.Rotation(pitch=-8))
     camera = world.spawn_actor(bp, posizione, attach_to=auto)
     coda = queue.Queue()
     camera.listen(coda.put)
     return camera, coda
+
 
 
 def immagine_in_array(img):
@@ -78,14 +82,21 @@ def spostamento_laterale(x_pixel, distanza):
 modello = YOLO(MODELLO)
 client = carla.Client(HOST, 2000)
 client.set_timeout(120)
-world = client.load_world(MAPPA) if CARICA_MAPPA else client.get_world()
+
+if CARICA_MAPPA:
+    world = client.load_world(MAPPA)
+else:
+    world = client.get_world()
+world.set_weather(getattr(carla.WeatherParameters, METEO))
+
 impostazioni = world.get_settings()
 impostazioni.synchronous_mode = True
 impostazioni.fixed_delta_seconds = 0.05
 world.apply_settings(impostazioni)
+
 traffico = client.get_trafficmanager(8000)
 traffico.set_synchronous_mode(True)
-world.set_weather(getattr(carla.WeatherParameters, METEO))
+
 
 blueprints = world.get_blueprint_library()
 punti = world.get_map().get_spawn_points()
@@ -93,13 +104,17 @@ attori = []
 video = cv2.VideoWriter("demo_live.mp4", cv2.VideoWriter_fourcc(*"mp4v"), 10, (LARGHEZZA, ALTEZZA))
 
 try:
-    auto = world.spawn_actor(blueprints.find("vehicle.tesla.model3"), punti[PUNTO_PARTENZA % len(punti)])
+    idx_ego = PUNTO_PARTENZA % len(punti)
+    auto = world.spawn_actor(blueprints.find("vehicle.tesla.model3"), punti[idx_ego])
     attori.append(auto)
-    for punto in random.sample(punti, min(NUMERO_AUTO_TRAFFICO, len(punti))):
+
+    altri_punti = punti[:idx_ego] + punti[idx_ego + 1:]
+    for punto in random.sample(altri_punti, min(NUMERO_AUTO_TRAFFICO, len(altri_punti))):
         altra = world.try_spawn_actor(random.choice(blueprints.filter("vehicle.*")), punto)
         if altra is not None:
             altra.set_autopilot(True, 8000)
             attori.append(altra)
+
     cam_rgb, coda_rgb = crea_camera(world, blueprints, "sensor.camera.rgb", auto)
     cam_prof, coda_prof = crea_camera(world, blueprints, "sensor.camera.depth", auto)
     attori += [cam_rgb, cam_prof]

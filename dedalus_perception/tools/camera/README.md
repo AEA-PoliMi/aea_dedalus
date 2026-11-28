@@ -5,7 +5,7 @@
 | File | What |
 |---|---|
 | `01_registra.py` | Records a session in CARLA: RGB, depth, segmentation, 3D LiDAR. Saves `camera_info.json` and `info.csv` (with the CARLA truth for the lane: `e_y`, `e_psi`). |
-| `test_sensori.py` | Quick check that CARLA sends sensor data. |
+| `05_test_sensori.py` | Quick check that CARLA sends sensor data. |
 | `04_vista_strada.py` | Puts the spectator at street level, for screen recordings. |
 | `02_riconosci.py` | YOLO on a recorded session + distance from depth. |
 | `03_demo_live.py` | Live demo in CARLA. |

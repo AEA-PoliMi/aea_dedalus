@@ -13,9 +13,11 @@
     "x_from_center": 0.0,
     "z": 2.0,
     "channels": 32,
-    "range_m": 50,
+    "range_m": 200,
     "upper_fov_deg": 10,
-    "lower_fov_deg": -30
+    "lower_fov_deg": -25,
+    "rotation_frequency_hz": 20,
+    "points_per_second": 768000
   },
   "frames": {
     "base_link": "origin on the ground under the centre of the REAR AXLE, x forward, y left, z up (aea_dedalus README)",

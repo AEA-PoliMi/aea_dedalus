@@ -1,6 +1,6 @@
-# =============================================================================
-# 01_registra.py  -  Registra una SESSIONE di dati da CARLA
-# =============================================================================
+# ----------------------------------------------------------------------------
+# 01_registra.py --> Registra una sessione di dati da CARLA
+# ----------------------------------------------------------------------------
 # Cosa fa:
 #   1. si collega a CARLA e carica la mappa
 #   2. mette un'auto (la "nostra") e un po' di traffico
@@ -11,10 +11,9 @@
 # Come si usa:
 #   - avvia CARLA
 #   - cambia le IMPOSTAZIONI qui sotto (nome della sessione, meteo, ...)
-#   - scrivi nel terminale:   python 01_registra.py
+#   - scrivi nel terminale: python 01_registra.py
 #
 # Ogni sessione finisce in una cartella:  dati/<NOME_SESSIONE>/
-# =============================================================================
 
 import json
 import os
@@ -25,20 +24,19 @@ import time
 import carla
 import cv2
 import numpy as np
-
 # ----------------------------------------------------------------------------
-# IMPOSTAZIONI (cambia solo queste)
+# IMPOSTAZIONI (VALORI DI DEFAULT) ///Ask Oguz if we should change
 # ----------------------------------------------------------------------------
-NOME_SESSIONE = "train_s02"     # il nome dice anche il gruppo: train_..., val_..., test_...
+NOME_SESSIONE = "train_s01"     # il nome dice anche il gruppo: train_..., val_..., test_...
 METEO = "ClearNoon"             # altri: CloudyNoon, WetNoon, ClearSunset, HardRainNoon
 PUNTO_PARTENZA = 1              # numero del punto di partenza nella mappa (prova 1, 30, 60)
 NUMERO_FOTO = 200               # quante immagini salvare
-NUMERO_AUTO_TRAFFICO = 20      # meno auto = PC meno affaticato
+NUMERO_AUTO_TRAFFICO = 20       # meno auto = PC meno affaticato
 IGNORA_SEMAFORI = True          # True: le nostre auto non si fermano ai rossi (in CARLA durano ~30 s)
 SEME = 1                        # "seme" casuale: stesso seme = stessa registrazione
 
-MAPPA = "Town02"                # PC deboli (2-4 GB di VRAM): Town02. PC potenti: "Town10HD_Opt"
-CARICA_MAPPA = True             # False se CARLA e' CONDIVISO (container del team): usa il mondo gia' aperto,
+MAPPA = "Town10HD_Opt"          # PC deboli (2-4 GB di VRAM): Town02. PC potenti: "Town10HD_Opt"
+CARICA_MAPPA = False            # False se CARLA e' CONDIVISO (container del team): usa il mondo gia' aperto,
                                 # perche' caricare una mappa resetta il mondo per TUTTI quelli collegati
 HOST = "localhost"              # IP del PC con CARLA (localhost = questo PC)
 LARGHEZZA, ALTEZZA = 960, 540   # risoluzione camera
@@ -50,7 +48,7 @@ CAM_X = 1.5                     # metri davanti al CENTRO dell'auto
 CAM_Z = 1.5                     # metri da terra
 CAM_PITCH = -8.0                # gradi: negativo = guarda in giu'
 LIDAR_X, LIDAR_Z = 0.0, 2.0     # LiDAR sul tetto, sopra il centro dell'auto
-SALVA_OGNI = 5                  # salva 1 immagine ogni 5 passi (4 al secondo)
+SALVA_OGNI = 5                  # CARLA fa 20 passi al secondo, salva 1 passo su ogni 5 passi (4 frame al secondo)
 
 # PC deboli: spegni i sensori che non servono subito (per la demo bastano foto + profondita')
 USA_SEGMENTAZIONE = True        # False = niente etichette (piu' leggero)
@@ -60,59 +58,74 @@ USA_LIDAR = True                # False = niente LiDAR (molto piu' leggero)
 # ----------------------------------------------------------------------------
 # FUNZIONI DI AIUTO
 # ----------------------------------------------------------------------------
-def crea_camera(world, blueprints, tipo, auto):
-    """Crea una camera di CARLA attaccata all'auto e una 'coda' dove arrivano le immagini."""
+
+def crea_camera(world, blueprints, tipo, auto, fps=20):
+    """Crea una camera di CARLA attaccata all'auto e una coda sincronizzata."""
     bp = blueprints.find(tipo)
     bp.set_attribute("image_size_x", str(LARGHEZZA))
     bp.set_attribute("image_size_y", str(ALTEZZA))
     bp.set_attribute("fov", str(FOV))
-    # posizione rispetto al centro dell'auto (valori nelle IMPOSTAZIONI)
-    posizione = carla.Transform(carla.Location(x=CAM_X, z=CAM_Z), carla.Rotation(pitch=CAM_PITCH))
-    camera = world.spawn_actor(bp, posizione, attach_to=auto)
-    coda = queue.Queue()
-    camera.listen(coda.put)       # ogni immagine nuova viene messa nella coda
+    # Forza la camera a scattare alla stessa frequenza del LiDAR (es. 20 FPS -> ogni 0.05s)
+    bp.set_attribute("sensor_tick", str(1.0 / fps))
+    # Se è una camera RGB, disattiva la sfocatura da movimento per immagini più nitide
+    if "rgb" in tipo and bp.has_attribute("motion_blur_intensity"):
+        bp.set_attribute("motion_blur_intensity", "0.0")
+    posizione = carla.Transform( carla.Location(x=CAM_X, z=CAM_Z), carla.Rotation(pitch=CAM_PITCH))
+    camera = world.spawn_actor(bp, posizione, attach_to=auto) # crea la camera e la attacca all'auto
+    coda = queue.Queue() # crea una coda dove arrivano le immagini della camera
+    camera.listen(coda.put) # ogni immagine nuova viene messa nella coda
     return camera, coda
 
 
 def crea_lidar(world, blueprints, auto):
-    """LiDAR 3D a 32 canali sul tetto, come deciso dal coordinatore."""
+    """LiDAR 3D a 32 canali sul tetto, ottimizzato per precisione e fluidità."""
     bp = blueprints.find("sensor.lidar.ray_cast")
-    bp.set_attribute("channels", "32")
-    bp.set_attribute("range", "50")                 # metri
-    bp.set_attribute("upper_fov", "10")             # gradi sopra l'orizzonte
-    bp.set_attribute("lower_fov", "-30")            # gradi sotto l'orizzonte
-    bp.set_attribute("rotation_frequency", "20")    # un giro completo a ogni passo (20 passi/s)
-    bp.set_attribute("points_per_second", "576000")
+    # Parametri principali configurabili
+    canali = 32
+    frequenza_hz = 20          # Deve combaciare con 1 / fixed_delta_seconds
+    punti_per_giro = 1200      # 360° / 1200 = 0.3° di risoluzione orizzontale
+    punti_al_secondo = canali * frequenza_hz * punti_per_giro # 768.000 punti/s
+    bp.set_attribute("channels", str(canali))
+    bp.set_attribute("range", "200")                         # 200m: faccio vedere il Lidar più lontano possibile
+    bp.set_attribute("upper_fov", "10")                      # Gradi sopra l'orizzonte
+    bp.set_attribute("lower_fov", "-30")                     # Se facessimo -25° il LiDAR non vedrebbe le auto basse davanti a noi
+    bp.set_attribute("rotation_frequency", str(frequenza_hz))
+    bp.set_attribute("points_per_second", str(punti_al_secondo))
+    
+    # Parametri extra consigliati per dati più stabili
+    bp.set_attribute("dropoff_general_rate", "0.0")          # Evita la perdita casuale di punti
+
     posizione = carla.Transform(carla.Location(x=LIDAR_X, z=LIDAR_Z))
     lidar = world.spawn_actor(bp, posizione, attach_to=auto)
+    
     coda = queue.Queue()
     lidar.listen(coda.put)
     return lidar, coda
 
 
 def immagine_in_array(img):
-    """Trasforma un'immagine di CARLA in un array NumPy (altezza x larghezza x 3 colori)."""
-    a = np.frombuffer(img.raw_data, dtype=np.uint8)
-    a = a.reshape((img.height, img.width, 4))   # CARLA da' 4 canali: Blu, Verde, Rosso, Alfa
-    return a[:, :, :3].copy()                   # teniamo solo B, G, R (formato di OpenCV)
+    """Trasforma un'immagine di CARLA in un array NumPy (altezza x larghezza x 3 colori) che OpenCV può usare."""
+    a = np.frombuffer(img.raw_data, dtype=np.uint8) # legge i dati raw dell'immagine come un array 1D di byte 
+    a = a.reshape((img.height, img.width, 4))   # pone la forma giusta alla fila: 540 x 960 (altezza x larghezza) x 4, CARLA manda i colore dei canali in questo ordine: Blu, Verde, Rosso, Alfa (trasparenza)
+    return a[:, :, :3].copy()                   # manetiamo tutte le righe, tutte le colonne e teniamo solo B, G, R (formato di OpenCV)
 
 
 def profondita_in_metri(img):
     """La camera di profondita' codifica la distanza nei 3 colori. Formula dalla documentazione di CARLA."""
-    a = immagine_in_array(img).astype(np.float64)
-    b, g, r = a[:, :, 0], a[:, :, 1], a[:, :, 2]
+    a = immagine_in_array(img).astype(np.float64) # convertiamo i numeri con la virgola mobile per fare i calcoli senza overflow
+    b, g, r = a[:, :, 0], a[:, :, 1], a[:, :, 2] # estraiamo i canali B, G, R
     normalizzato = (r + g * 256 + b * 256 * 256) / (256 * 256 * 256 - 1)
-    return (normalizzato * 1000).astype(np.float32)   # metri (massimo 1000)
+    return (normalizzato * 1000).astype(np.float32)   # metri (massimo 1000), distanza lungo l'asse della camera
 
 
 def misure_auto(auto):
     """Misure ESATTE dell'auto lette da CARLA (metri, rispetto al centro dell'auto)."""
-    bb = auto.bounding_box
+    bb = auto.bounding_box # CARLA fornisce le misure della scatola dell'auto in metri
     misure = {"length": round(2 * bb.extent.x, 3), "width": round(2 * bb.extent.y, 3),
               "height": round(2 * bb.extent.z, 3), "bbox_center_x": round(bb.location.x, 3)}
     # posizione delle ruote -> passo e asse posteriore (CARLA le da' nel mondo, in centimetri)
     try:
-        inversa = np.array(auto.get_transform().get_inverse_matrix())
+        inversa = np.array(auto.get_transform().get_inverse_matrix()) # trasforma le coordinate dal mondo al sistema di riferimento dell'auto (centro dell'auto)
         xs = []
         for ruota in auto.get_physics_control().wheels:
             p = np.array([ruota.position.x / 100, ruota.position.y / 100, ruota.position.z / 100, 1.0])
@@ -232,8 +245,8 @@ try:
             "ego_vehicle": VEICOLO, "width": LARGHEZZA, "height": ALTEZZA, "fov_deg": FOV,
             "cam_x_from_center": CAM_X, "cam_y_from_center": 0.0, "cam_z": CAM_Z, "cam_pitch_deg": CAM_PITCH,
             "base_link_from_center": None,           # riempito sotto con l'asse posteriore misurato
-            "lidar": {"x_from_center": LIDAR_X, "z": LIDAR_Z, "channels": 32, "range_m": 50,
-                      "upper_fov_deg": 10, "lower_fov_deg": -30},
+            "lidar": { "x_from_center": LIDAR_X, "z": LIDAR_Z, "channels": 32, "range_m": 200,"upper_fov_deg": 10, 
+                      "lower_fov_deg": -30, "points_per_second": 768000},
             "vehicle": misure_auto(auto),
             "frames": {"base_link": "origin on the ground under the centre of the REAR AXLE, x forward, y left, z up",
                        "carla_note": "CARLA uses x forward, y RIGHT, z up; camera/LiDAR values are relative "
