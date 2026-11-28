@@ -8,7 +8,7 @@
   "cam_y_from_center": 0.0,
   "cam_z": 1.5,
   "cam_pitch_deg": -8.0,
-  "base_link_from_center": -1.4,
+  "base_link_from_center": -1.47,
   "lidar": {
     "x_from_center": 0.0,
     "z": 2.0,

@@ -51,7 +51,7 @@ CAM_PITCH_DEG = -8.0            # CARLA pitch: negative = looking down
 # Where the base_link origin (rear axle) is, relative to the vehicle centre (metres, negative = behind).
 # ESTIMATE for the Tesla Model 3 (wheelbase ~2.9 m). The exact value is measured by 01_registra.py
 # and saved in camera_info.json ("base_link_from_center"): use CameraModel.from_json(...).
-BASE_LINK_FROM_CENTER = -1.4
+BASE_LINK_FROM_CENTER = -1.47
 # -------------------------------------------------------------------------------------------
 
 
@@ -71,7 +71,7 @@ class CameraModel:
                            [0.0, 0.0, 1.0]])
 
         # ---- Camera position in base_link ----
-        self.t = np.array([cam_x_from_center - base_link_from_center,   # ~1.5 + 1.4 = 2.9 m
+        self.t = np.array([cam_x_from_center - base_link_from_center,   # ~1.5 + 1.47 = 2.97 m
                            cam_y_from_center,
                            cam_z])
 

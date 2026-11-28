@@ -102,7 +102,7 @@ def scrivi_camera_info(cartella, world, auto):
                        "carla_note": "CARLA uses x forward, y RIGHT, z up; camera/LiDAR values are "
                                      "relative to the CARLA vehicle centre"},
             "info_csv": "e_y_m > 0: car LEFT of lane centre; e_psi_rad > 0: nose turned LEFT (ROS convention)"}
-    asse_posteriore = info["vehicle"].get("rear_axle_from_center", -1.4)   # -1.4 = stima se CARLA non lo da'
+    asse_posteriore = info["vehicle"].get("rear_axle_from_center", -1.47)   # -1.4 = stima se CARLA non lo da'
     info["base_link_from_center"] = asse_posteriore
     with open(os.path.join(cartella, "camera_info.json"), "w") as f:
         json.dump(info, f, indent=2)
