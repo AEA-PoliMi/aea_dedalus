@@ -3,7 +3,7 @@
 <package format="3">
   <name>dedalus_control</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Path-tracking controller: Pure Pursuit, Stanley and LQR, with a curvature-based speed profile.</description>
   <maintainer email="oguzeisik@gmail.com">oguz</maintainer>
   <license>TODO: License declaration</license>
 
@@ -12,6 +12,8 @@
   <depend>rclcpp</depend>
   <depend>nav_msgs</depend>
   <depend>ackermann_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
