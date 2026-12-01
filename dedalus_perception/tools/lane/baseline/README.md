@@ -14,4 +14,5 @@ bottom row v = 539 → 3.47 m, row v = 275 → 11.42 m from the vehicle centre (
 Read the camera values from `camera_info.json`.
 
 Evaluation: same protocol as `../unet/` (masks at 960×540, same test frames, IoU / precision / recall / F1, ms per frame),
-plus the error on `e_y` and `e_ψ` against the CARLA truth in `info.csv`.
+plus the error on `e_y` and `e_ψ` against the CARLA truth in `info.csv` ////////
+ciaoooooooo
