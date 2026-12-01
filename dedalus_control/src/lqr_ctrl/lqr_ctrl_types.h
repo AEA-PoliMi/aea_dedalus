@@ -7,9 +7,9 @@
 //
 // Code generated for Simulink model 'lqr_ctrl'.
 //
-// Model version                  : 5.0
+// Model version                  : 5.1
 // Simulink Coder version         : 26.2 (R2026b) 22-May-2026
-// C/C++ source code generated on : Fri Nov 27 12:51:24 2026
+// C/C++ source code generated on : Tue Dec  1 16:59:21 2026
 //
 // Target selection: ert.tlc
 // Embedded hardware selection: Intel->x86-64 (Linux 64)

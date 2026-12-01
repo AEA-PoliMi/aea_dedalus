@@ -7,9 +7,9 @@
 //
 // Code generated for Simulink model 'lqr_ctrl'.
 //
-// Model version                  : 5.0
+// Model version                  : 5.1
 // Simulink Coder version         : 26.2 (R2026b) 22-May-2026
-// C/C++ source code generated on : Fri Nov 27 12:51:24 2026
+// C/C++ source code generated on : Tue Dec  1 16:59:21 2026
 //
 // Target selection: ert.tlc
 // Embedded hardware selection: Intel->x86-64 (Linux 64)
@@ -44,15 +44,15 @@ class lqr_ctrl final
 
   // Parameters (default storage)
   struct P_lqr_ctrl_T {
-    real_T v_tab[19];                  // Variable: v_tab
+    real_T v_tab[23];                  // Variable: v_tab
                                           //  Referenced by:
                                           //    '<Root>/1-D Lookup Table'
                                           //    '<Root>/1-D Lookup Table1'
 
-    real_T uDLookupTable_tableData[19];// Expression: K_tab(:, 1)
+    real_T uDLookupTable_tableData[23];// Expression: K_tab(:, 1)
                                           //  Referenced by: '<Root>/1-D Lookup Table'
 
-    real_T uDLookupTable1_tableData[19];// Expression: K_tab(:,2)
+    real_T uDLookupTable1_tableData[23];// Expression: K_tab(:,2)
                                            //  Referenced by: '<Root>/1-D Lookup Table1'
 
   };
