@@ -1,0 +1,41 @@
+# Parameters of pp_controller (same values as the Simulink model of the P&C team)
+pp_controller:
+  ros__parameters:
+    controller: "pure_pursuit"     # pure_pursuit | stanley | lqr
+
+    # Vehicle: CARLA Tesla Model 3
+    wheelbase: 3.005               # L [m]
+    delta_max: 0.6                 # controller steering limit [rad] (the CARLA car can do 1.222)
+    rear_axle_offset: 0.0          # odometry point to rear axle [m]: 0 for /estimation/odom (base_link);
+                                   # 1.386 for the CARLA actor origin (Tesla Model 3)
+
+    # Pure Pursuit
+    k_v: 0.3                       # look-ahead gain [s]
+    L_0: 3.0                       # minimum look-ahead [m]
+
+    # Stanley
+    k_s: 2.0                       # gain on the lateral error [-]
+    v_min_stanley: 0.5             # speed floor in the Stanley law [m/s]
+
+    # Speed profile on the path
+    a_lat_max: 2.3                 # [m/s^2]
+    a_long_acc: 4.2                # [m/s^2]
+    a_long_dec: 4.8                # [m/s^2]
+    v_max: 12.0                    # [m/s]
+    path_closed: "auto"            # auto | true | false
+
+    # Local nearest-point search (number of path points)
+    search_back: 5
+    search_ahead: 40
+
+    # Obstacle distance 
+    s_obs: 1000000.0
+
+    # Topics and frames
+    odom_topic: "/estimation/odom"     # /ground_truth/odom only to compare, not on the robot
+    path_topic: "/planning/trajectory"
+    cmd_topic: "/control/cmd"
+    debug_topic: "/pc/debug"           # [e_y, e_psi, v_ref, delta, v, s]
+    frame_id: "base_link"
+    rate_hz: 100.0
+    odom_timeout: 0.5                  # [s] stop the car if odometry is older than this
