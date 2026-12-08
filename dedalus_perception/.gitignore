@@ -30,3 +30,10 @@ risultati*/
 runs/
 # Sessions recorded by 01_registra.py (shared on Drive)
 dati/
+
+# Lane baseline offline datasets, frames, and evaluation outputs
+datasets/
+output_images/
+tools/lane/baseline/scripts/rgb/
+tools/lane/baseline/scripts/segmentation/
+.pytest_cache/
