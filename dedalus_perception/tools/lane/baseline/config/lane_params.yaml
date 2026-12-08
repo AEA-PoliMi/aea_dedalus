@@ -1,0 +1,51 @@
+# Configuration parameters for classical lane detection baseline in CARLA Town10HD
+# Tuned for Bird's-Eye View (BEV) road ROI images
+/**:
+  ros__parameters:
+    color_filter:
+      # White lane detection: HLS L-channel (Lightness)
+      hls_l_min: 170
+      hls_l_max: 255
+
+      # Yellow lane detection: LAB B-channel (Yellow/Blue chrominance)
+      lab_b_min: 140
+      lab_b_max: 255
+
+      # Edge detection: Sobel-X spatial derivative on Gaussian-smoothed BEV road plane
+      sobel_blur_kernel: 3
+      sobel_kernel: 3
+      sobel_thresh_min: 80
+      sobel_thresh_max: 255
+      sobel_norm_floor: 180.0
+      sobel_use_nms: true
+
+    perspective:
+      img_width: 960
+      img_height: 540
+      fov_deg: 90.0
+      cam_x: 2.971
+      cam_y: 0.0
+      cam_z: 1.5
+      cam_pitch_deg: -8.0
+      enable_undistort: false
+      dist_coeffs: [0.0, 0.0, 0.0, 0.0, 0.0]
+      roi_x_far: 15.0
+      roi_y_half: 2.0
+      bev_x_margin_ratio: 0.25
+
+    sliding_window:
+      max_stripe_width_px: 45
+      min_stripe_height_px: 13
+      hist_y_start_ratio: 0.5
+      hist_smooth_kernel: 15
+      hist_outer_margin_ratio: 0.15
+      hist_center_margin_ratio: 0.0
+      min_anchor_pixels: 150
+      enable_full_height_fallback: true
+      n_windows: 9
+      window_margin: 75
+      minpix: 50
+      slope_prediction_gain: 0.5
+      min_lane_pixels: 200
+      min_lane_y_span_px: 35
+
