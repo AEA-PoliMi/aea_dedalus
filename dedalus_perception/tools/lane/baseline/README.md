@@ -11,7 +11,6 @@ Camera RGB → IPM (BEV) → colour filters (HLS white, LAB yellow) + Sobel-X �
 - `lane_detection/` — core library (`perspective.py`, `color_filter.py`, `sliding_window.py`, `evaluation.py`)
 - `config/lane_params.yaml` — camera and thresholding parameters
 - `scripts/` — offline evaluation, visualization, and ablation scripts (run on recorded CARLA sessions)
-- `test/` — unit tests (`test_color_filter.py`)
 
 Design and mathematical documentation lives in [`../../../docs/`](../../../docs/README.md).
 
