@@ -1,7 +1,7 @@
 # Parameters of pp_controller (same values as the Simulink model of the P&C team)
 pp_controller:
   ros__parameters:
-    controller: "pure_pursuit"     # pure_pursuit | stanley | lqr
+    controller: "pure_pursuit"     # pure_pursuit | stanley | lqr | mpc
 
     # Vehicle: CARLA Tesla Model 3
     wheelbase: 3.005               # L [m]

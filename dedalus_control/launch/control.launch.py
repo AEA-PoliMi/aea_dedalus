@@ -16,7 +16,7 @@ def generate_launch_description():
     params = os.path.join(get_package_share_directory('dedalus_control'), 'config', 'pp_params.yaml')
     return LaunchDescription([
         DeclareLaunchArgument('controller', default_value='pure_pursuit',
-                              description='pure_pursuit | stanley | lqr'),
+                              description='pure_pursuit | stanley | lqr | mpc'),
         DeclareLaunchArgument('odom_topic', default_value='/estimation/odom'),
         DeclareLaunchArgument('wheelbase', default_value='3.005'),
         DeclareLaunchArgument('rear_axle_offset', default_value='0.0',

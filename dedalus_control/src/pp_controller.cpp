@@ -1,4 +1,4 @@
-// Path tracking controller (Pure Pursuit, Stanley or LQR), same logic as the Simulink model.
+// Path tracking controller (Pure Pursuit, Stanley, LQR or MPC), same logic as the Simulink model.
 // In: odometry + reference path (map frame). Out: /control/cmd, steering [rad] and speed [m/s].
 // e_y > 0 when the car is left of the path, delta > 0 steers left.
 // speed_test:=true replaces the speed profile with a sequence of speed steps.
@@ -16,6 +16,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "lqr_ctrl.h"
+#include "mpc_ctrl.h"
 
 namespace
 {
@@ -65,6 +66,7 @@ public:
     
     // Initialize lqr controller
     lqr_.initialize();
+    mpc_.initialize();
 
     // Speed step test: v_ref = speed_steps[k] for speed_step_duration seconds each, then holds the last one
     speed_test_ = declare_parameter<bool>("speed_test", false);
@@ -285,6 +287,21 @@ private:
       lqr_.setExternalInputs(&u);
       lqr_.step();
       delta = lqr_.getExternalOutputs().delta_ref;
+    // MPC
+    } else if (controller_ == "mpc") {
+      if (mpc_count_ % 5 == 0) {
+        mpc_ctrl::ExtU_mpc_ctrl_T u;
+        u.e_y = e_y;
+        u.e_psi = e_psi;
+        u.kappa = curvatureAt(i);
+        u.v = v;
+        u.L = L_;
+        mpc_.setExternalInputs(&u);
+        mpc_.step();
+        mpc_delta_ = mpc_.getExternalOutputs().delta_ref;
+      }
+      mpc_count_++;
+      delta = mpc_delta_;
     // PURE PERSUIT  
     } else {
       // Pure Pursuit: first point ahead at distance >= L_d
@@ -374,6 +391,9 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr debug_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
   lqr_ctrl lqr_;   // generated with Embedded Coder from lqr_ctrl.slx (P&C repo)
+  mpc_ctrl mpc_;
+  int mpc_count_ = 0;
+  double mpc_delta_ = 0.0;
 };
 
 int main(int argc, char ** argv)

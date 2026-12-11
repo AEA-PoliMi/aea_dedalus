@@ -17,13 +17,19 @@ find_package(ackermann_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-# Path-tracking controller (Pure Pursuit / Stanley / LQR).
-# src/lqr_ctrl/ is generated with Embedded Coder from lqr_ctrl.slx: do not edit by hand.
+# Path-tracking controller (Pure Pursuit / Stanley / LQR / MPC).
+# src/lqr_ctrl/ and src/mpc_ctrl/ are generated with Embedded Coder from lqr_ctrl.slx and mpc_ctrl.slx: do not edit by hand.
 add_executable(pp_controller
   src/pp_controller.cpp
   src/lqr_ctrl/lqr_ctrl.cpp
-  src/lqr_ctrl/lqr_ctrl_data.cpp)
-target_include_directories(pp_controller PRIVATE src/lqr_ctrl)
+  src/lqr_ctrl/lqr_ctrl_data.cpp
+  src/mpc_ctrl/mpc_ctrl.cpp
+  src/mpc_ctrl/mpc_ctrl_data.cpp
+  src/mpc_ctrl/rt_nonfinite.cpp
+  src/mpc_ctrl/rtGetInf.cpp
+  src/mpc_ctrl/rtGetNaN.cpp
+  src/mpc_ctrl/coder_posix_time.c)
+target_include_directories(pp_controller PRIVATE src/lqr_ctrl src/mpc_ctrl)
 ament_target_dependencies(pp_controller rclcpp nav_msgs geometry_msgs std_msgs ackermann_msgs)
 
 install(TARGETS pp_controller DESTINATION lib/${PROJECT_NAME})
